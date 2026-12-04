@@ -1,13 +1,15 @@
 # Strategy
 
-Every 15-minute candle line is fed into a per-asset history of closes (kept to 64 candles).
+The bot tracks its own ledger exactly: BTC balance, a position per asset, and the pending
+orders not yet filled. Each candle line first fills the orders decided on the previous step
+at this candle's open (0.3% fee, as the rules say), then updates that asset's 32-candle close
+history and computes equity (BTC plus every position at its latest close).
 
-Entry (no position in that asset): buy 20% of total holdings when the close is below the
-64-candle mean and the last 15-minute return is more than 1.5 standard deviations below the
-mean of the last 16 returns (a dip in an asset that is cheap against its own recent average).
-
-Exit (position held): sell 100% when the close is back above the 64-candle mean, the last
-return's z-score is above +1.0, or the close is 1% under the highest close since entry
-(trailing stop).
-
-All state is per-asset and deterministic: no clock, no randomness, no network.
+- **Stance.** While equity is above its trailing stop the bot wants to be long the basket.
+  On an asset it does not hold, whose close is above its 32-candle mean, it buys 20% of
+  holdings (the minimum legal size), so the book fills up one asset at a time.
+- **Drawdown breaker.** Equity is compared with its peak. A drawdown past 2% flattens every
+  position (sell 100%) and blocks new buys; the bot re-enters once equity is 1% above the
+  low it made while out, then resets the peak to the new equity.
+- **Determinism.** No clock, no randomness, no network: the same candles always give the
+  same decisions, which the two-execution check requires.
